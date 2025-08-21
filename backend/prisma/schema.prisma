@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String   @id @default(uuid())
+  name     String
+  email    String   @unique
+  password String
+  role     UserRole
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  professional Professional?
+}
+
+enum UserRole {
+  professional
+  admin
+}
+
+model Professional {
+  id        String  @id @default(uuid())
+  userId    String  @unique
+  user      User    @relation(fields: [userId], references: [id])
+  crp       String
+  phone     String
+  bio       String?
+  services  ServiceType[]
+  rules     AvailabilityRule[]
+  appointments Appointment[]
+}
+
+model Patient {
+  id        String  @id @default(uuid())
+  name      String
+  email     String  @unique
+  phone     String
+  appointments Appointment[]
+}
+
+model ServiceType {
+  id             String        @id @default(uuid())
+  professionalId String
+  professional   Professional  @relation(fields: [professionalId], references: [id])
+  name           String
+  durationMin    Int
+  priceCents     Int
+  modality       Modality
+  appointments   Appointment[]
+}
+
+enum Modality {
+  online
+  in_person
+}
+
+model AvailabilityRule {
+  id             String       @id @default(uuid())
+  professionalId String
+  professional   Professional @relation(fields: [professionalId], references: [id])
+  weekday        Int          // 0-6 (Sun-Sat)
+  startTime      String       // HH:mm
+  endTime        String       // HH:mm
+}
+
+model Appointment {
+  id             String        @id @default(uuid())
+  professionalId String
+  professional   Professional  @relation(fields: [professionalId], references: [id])
+  patientId      String
+  patient        Patient       @relation(fields: [patientId], references: [id])
+  serviceId      String
+  service        ServiceType   @relation(fields: [serviceId], references: [id])
+  startDateTime  DateTime
+  endDateTime    DateTime
+  status         AppointmentStatus @default(booked)
+  statusPayment  PaymentStatus     @default(pending)
+  payment        Payment?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+enum AppointmentStatus {
+  booked
+  confirmed
+  cancelled
+  completed
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+}
+
+model Payment {
+  id               String    @id @default(uuid())
+  appointmentId    String    @unique
+  appointment      Appointment @relation(fields: [appointmentId], references: [id])
+  provider         String
+  providerChargeId String
+  status           PaymentStatus
+  amountCents      Int
+  createdAt        DateTime @default(now())
+}
